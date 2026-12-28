@@ -11,6 +11,12 @@ export async function POST(req: NextRequest) {
     const { planKey, customerEmail } = await req.json();
     const plan = PLANS[planKey as keyof typeof PLANS];
     if (!plan) return NextResponse.json({ error: 'Invalid plan' }, { status: 400 });
+    if (!plan.price_id) {
+      return NextResponse.json(
+        { error: `Stripe price for plan "${planKey}" is not configured on the server` },
+        { status: 500 },
+      );
+    }
 
     const stripe = getStripe();
     const session = await stripe.checkout.sessions.create({

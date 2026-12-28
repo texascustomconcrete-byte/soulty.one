@@ -7,17 +7,25 @@ const planIcons = { council_basic: CreditCard, nexus_pro: Zap, diy_vision: Eye }
 
 export default function BillingPage() {
   const [loading, setLoading] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   async function subscribe(planKey: string) {
     setLoading(planKey);
+    setError(null);
     try {
       const res = await fetch('/api/stripe/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ planKey, customerEmail: 'jbrackinm@gmail.com' }),
       });
-      const { url } = await res.json();
-      if (url) window.location.href = url;
+      const data = await res.json().catch(() => ({})) as { url?: string; error?: string };
+      if (res.ok && data.url) {
+        window.location.href = data.url;
+        return;
+      }
+      setError(data.error || `Checkout failed (HTTP ${res.status}). Please try again shortly.`);
+    } catch {
+      setError('Network error — the checkout endpoint could not be reached.');
     } finally {
       setLoading(null);
     }
@@ -29,6 +37,12 @@ export default function BillingPage() {
         <h1 className="text-3xl font-bold text-gray-900">Billing & Plans</h1>
         <p className="text-gray-500 mt-1">Choose the plan that powers your council</p>
       </div>
+
+      {error && (
+        <div role="alert" className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          <strong className="font-semibold">Checkout error: </strong>{error}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {Object.entries(PLANS).map(([key, plan]) => {
